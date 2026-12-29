@@ -1,0 +1,14 @@
+#version 430 core
+
+layout(local_size_x = 64) in;
+
+layout(std430, binding = 0) buffer Data
+{
+    uint values[];
+};
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+    values[index] *= 2;
+}

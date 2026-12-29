@@ -62,13 +62,13 @@ class CMakeBuild(build_ext):
 
 
 setup(
-    name="custom_backend",
+    name="torch_opengl",
     version="1.0.0",
 
-    packages=["custom_backend"],
+    packages=["torch_opengl"],
 
     ext_modules=[
-        CMakeExtension("custom_backend._C")
+        CMakeExtension("torch_opengl._C")
     ],
 
     cmdclass={
