@@ -1,104 +1,75 @@
 #pragma once
 
-#include <c10/core/Allocator.h>
-#include <c10/core/Device.h>
-
+#include "allocator.h"
 #include "engine.h"
 
-#include <glad/gl.h>
-#include <GLFW/glfw3.h>
-
-#include <cstddef>
 #include <cstring>
-#include <stdexcept>
 
 //
-// GPU resources
+// GpuResource
 //
-
-struct GpuResource {
-    GLuint shaderBufferId = 0;
-    void* mappedPtr = nullptr;
-};
 
 GpuResource* allocateGpuResource(size_t nbytes) {
+    OpenGlEngine& engine = OpenGlEngine::get();
 
-    OpenGlEngine& openGlEngine = OpenGlEngine::get();
     auto* resource = new GpuResource{};
 
     try {
-
-        // Allocate OpenGL buffer.
-        resource->shaderBufferId = openGlEngine.createShaderBuffer(nbytes);
-
-        // Map GPU buffer into CPU address space.
-        glBindBuffer( GL_SHADER_STORAGE_BUFFER, resource->shaderBufferId );
-
-        resource->mappedPtr = glMapBuffer( GL_SHADER_STORAGE_BUFFER, GL_READ_WRITE);
-
-        if (resource->mappedPtr == nullptr) {
-            throw std::runtime_error("OpenGL buffer mapping failed");
-        }
+        resource->shaderBufferId = engine.createShaderBuffer(nbytes);
+        resource->mappedPtr = engine.mapShaderBuffer(
+            resource->shaderBufferId
+        );
 
         return resource;
-
-    } catch (...) {
-
-        if (resource->shaderBufferId != 0) {
-            glDeleteBuffers(1, &resource->shaderBufferId);
-        }
-
+    }
+    catch (...) {
+        engine.deleteShaderBuffer(resource->shaderBufferId);
         delete resource;
         throw;
     }
 }
 
-void freeGpuResource(void* gpuResourcePtr) {
+void freeGpuResource(void* ptr) {
+    if (!ptr) return;
 
-    if (gpuResourcePtr == nullptr) {
-        return;
-    }
+    OpenGlEngine& engine = OpenGlEngine::get();
+    auto* resource = static_cast<GpuResource*>(ptr);
 
-    auto* resource  = static_cast<GpuResource*>(gpuResourcePtr);
+    if (resource->mappedPtr)
+        engine.unmapShaderBuffer(resource->shaderBufferId);
 
-    // Unmap buffer.
-    glBindBuffer( GL_SHADER_STORAGE_BUFFER, resource->shaderBufferId );
-
-    if (resource->mappedPtr != nullptr) { glUnmapBuffer(GL_SHADER_STORAGE_BUFFER); }
-
-    // Delete OpenGL buffer.
-    glDeleteBuffers(1, &resource->shaderBufferId);
-
+    engine.deleteShaderBuffer(resource->shaderBufferId);
     delete resource;
 }
 
+GpuResource* getGpuResource(const at::Tensor& tensor) {
+    auto& dataPtr = tensor.storage().data_ptr();
+
+    return static_cast<GpuResource*>(dataPtr.get_context());
+}
+
 //
-// Custom allocator
+// Custom allocater
 //
 
-class CustomAllocator final : public c10::Allocator {
-public:
+c10::DataPtr CustomAllocator::allocate(size_t nbytes) {
+    GpuResource* resource = allocateGpuResource(nbytes);
 
-    c10::DataPtr allocate(size_t nbytes) override {
+    return c10::DataPtr(
+        resource->mappedPtr,
+        resource,
+        &freeGpuResource,
+        c10::Device(c10::DeviceType::PrivateUse1, 0)
+    );
+}
 
-        GpuResource* resource = allocateGpuResource(nbytes);
+c10::DeleterFnPtr CustomAllocator::raw_deleter() const {
+    return nullptr;
+}
 
-        return c10::DataPtr(
-            resource->mappedPtr,
-            resource,
-            &freeGpuResource,
-            c10::Device(c10::DeviceType::PrivateUse1, 0)
-        );
-    }
-
-    c10::DeleterFnPtr raw_deleter() const override {
-        return nullptr;
-    }
-
-    void copy_data( void* dest, const void* src, std::size_t count ) const override {
-        std::memcpy(dest, src, count);
-    }
-};
+void CustomAllocator::copy_data( void* dest, const void* src, std::size_t count) const {
+    std::memcpy(dest, src, count);
+}
 
 //
 // Registration

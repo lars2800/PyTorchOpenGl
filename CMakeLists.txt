@@ -63,6 +63,7 @@ glad_add_library(
 
 add_library(_C SHARED
     csrc/engine.cpp
+    csrc/init.cpp
     csrc/allocator.cpp
     csrc/operators/add.cpp
     csrc/operators/empty.cpp

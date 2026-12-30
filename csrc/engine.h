@@ -9,7 +9,11 @@ class OpenGlEngine {
         
         void init();
         void terminate();
+
         GLuint createShaderBuffer(size_t nbytes);
+        void* mapShaderBuffer(GLuint buffer);
+        void unmapShaderBuffer(GLuint buffer);
+        void deleteShaderBuffer(GLuint buffer);
 
     private:
         GLFWwindow* window = nullptr;

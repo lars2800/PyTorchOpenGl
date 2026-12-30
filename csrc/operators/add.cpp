@@ -3,14 +3,16 @@
 #include <ATen/ATen.h>
 #include <torch/library.h>
 
-#include <iostream>
+#include "allocator.h"
+#include "engine.h"
 
-at::Tensor custom_add( const at::Tensor& a, const at::Tensor& b, const at::Scalar& alpha ) {
-    std::cout << "custom_backend: tensors adding..." << std::endl;
-
-    // Temporary stub:
-    // Return the first tensor just to demonstrate dispatch.
-    // We will implement actual addition later.
+at::Tensor custom_add(
+    const at::Tensor& a,
+    const at::Tensor& b,
+    const at::Scalar& alpha
+) {
+    GpuResource* resourceA = getGpuResource(a);
+    GpuResource* resourceB = getGpuResource(b);
 
     return a;
 }

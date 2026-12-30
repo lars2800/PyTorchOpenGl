@@ -15,3 +15,6 @@ torch._register_device_module("torch_opengl", sys.modules[__name__] )
 
 # Generate convenience methods such as Tensor.torch_opengl().
 torch.utils.generate_methods_for_privateuse1_backend()
+
+# init the engine
+torch.ops.torch_opengl.init_engine()

@@ -23,7 +23,8 @@ class CMakeBuild(build_ext):
         ext_path = os.path.abspath( self.get_ext_fullpath(ext.name) )
         ext_dir = os.path.dirname(ext_path)
 
-        build_dir = os.path.abspath( os.path.join(self.build_temp, ext.name.replace(".", "_")) )
+        #build_dir = os.path.abspath( os.path.join(self.build_temp, ext.name.replace(".", "_")) )
+        build_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "build"))
 
         os.makedirs(ext_dir, exist_ok=True)
         os.makedirs(build_dir, exist_ok=True)

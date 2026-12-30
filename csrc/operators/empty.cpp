@@ -17,39 +17,18 @@ at::Tensor custom_empty_memory_format(
 
     // Resolve default options.
     auto scalar_type = dtype.value_or(at::kFloat);
-
     auto tensor_layout = layout.value_or(at::kStrided);
-
-    auto tensor_device = device.value_or(
-        c10::Device(c10::DeviceType::PrivateUse1, 0)
-    );
-
-    auto tensor_memory_format = memory_format.value_or(
-        c10::MemoryFormat::Contiguous
-    );
+    auto tensor_device = device.value_or(c10::Device(c10::DeviceType::PrivateUse1, 0));
+    auto tensor_memory_format = memory_format.value_or(c10::MemoryFormat::Contiguous);
 
     // Validate options.
-    TORCH_CHECK(
-        tensor_layout == at::kStrided,
-        "OpenGL backend only supports strided tensors"
-    );
+    TORCH_CHECK( tensor_layout == at::kStrided, "OpenGL backend only supports strided tensors" );
+    TORCH_CHECK( tensor_device.type() == c10::DeviceType::PrivateUse1, "Expected PrivateUse1 device" );
+    TORCH_CHECK( !pin_memory.value_or(false), "Pinned memory is not supported by OpenGL backend" );
 
-    TORCH_CHECK(
-        tensor_device.type() == c10::DeviceType::PrivateUse1,
-        "Expected PrivateUse1 device"
-    );
-
-    TORCH_CHECK(
-        !pin_memory.value_or(false),
-        "Pinned memory is not supported by OpenGL backend"
-    );
-
-    // Create the dispatch key set for our custom backend.
-    constexpr c10::DispatchKeySet dispatch_keys(
-        c10::DispatchKey::PrivateUse1
-    );
-
-    // Create tensor using the registered PrivateUse1 allocator.
+    // Create a empty tensor with the custo mallocater
+    constexpr c10::DispatchKeySet dispatch_keys( c10::DispatchKey::PrivateUse1 );
+    
     return at::detail::empty_generic(
         size,
         c10::GetAllocator(c10::DeviceType::PrivateUse1),
