@@ -70,6 +70,7 @@ add_library(_C SHARED
     csrc/operators/empty_strided.cpp
     csrc/operators/uniform.cpp
     csrc/operators/view.cpp
+    csrc/operators/index_select.cpp
 
     csrc/allocator.cpp
     csrc/engine.cpp
