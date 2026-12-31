@@ -1,5 +1,7 @@
 #pragma once
 
+#include <climits>
+
 #include <ATen/ATen.h>
 #include <torch/library.h>
 
@@ -8,50 +10,36 @@
 #include "include/shader.h"
 
 at::Tensor custom_add(const at::Tensor& a, const at::Tensor& b, const at::Scalar& alpha) {
-    OpenGlEngine& engine = OpenGlEngine::get();
-    ShaderManager& shaderManager = ShaderManager::get();
-
     TORCH_CHECK(a.is_contiguous(), "a must be contiguous");
-    TORCH_CHECK(b.is_contiguous(), "b must be contiguous")
-    TORCH_CHECK(a.sizes() == b.sizes(),"Tensor shapes must match");
+    TORCH_CHECK(b.is_contiguous(), "b must be contiguous");
+    TORCH_CHECK(a.sizes() == b.sizes(), "Tensor shapes must match");
+    TORCH_CHECK(a.scalar_type() == b.scalar_type(), "Tensor dtypes must match");
+    TORCH_CHECK(a.storage_offset() == 0 && b.storage_offset() == 0,"Nonzero storage offsets are unsupported");
+    TORCH_CHECK(a.numel() <= INT_MAX, "Tensor is too large");
 
-    bool fp32 = a.scalar_type() == at::kFloat;
-    bool fp8 = a.scalar_type() == at::ScalarType::Float8_e4m3fn;
-    TORCH_CHECK(fp32 || fp8, "Unsupported dtype");
+    const bool fp16 = a.scalar_type() == at::kHalf;
+    TORCH_CHECK(a.scalar_type() == at::kFloat || fp16, "Only float32 and float16 are supported");
 
     auto output = at::empty_like(a);
+    if (a.numel() == 0) return output;
 
+    auto& engine = OpenGlEngine::get();
+    auto& shaderManager = ShaderManager::get();
     auto* resourceA = getGpuResource(a);
     auto* resourceB = getGpuResource(b);
     auto* resourceC = getGpuResource(output);
 
-    ComputeShader& shader = shaderManager.getShader(fp8 ? "add_fp8" : "add");
+    ComputeShader& shader = shaderManager.getShader(fp16 ? "add_fp16" : "add");
     engine.useComputeShader(shader.shader);
-
     engine.bindShaderBuffer(resourceA->shaderBufferId, 0);
     engine.bindShaderBuffer(resourceB->shaderBufferId, 1);
     engine.bindShaderBuffer(resourceC->shaderBufferId, 2);
 
-    int countU = static_cast<int>(a.numel());
-    engine.setComputeUniform( shader.shader, "count", countU );
+    engine.setComputeUniform(shader.shader, "count", static_cast<int>(a.numel()));
+    engine.setComputeUniform(shader.shader, "alpha", static_cast<float>(alpha.toDouble()));
 
-    float alphaU = static_cast<float>(alpha.toDouble());
-    engine.setComputeUniform( shader.shader, "alpha", alphaU );
-
-    if ( fp8 ){
-        // Fp8 packs 4 values into 1 uint32
-        int64_t count = a.numel();
-        int64_t words = (count + 3) / 4;
-
-        if (words > 0) {
-            engine.dispatchComputeShader(static_cast<unsigned int>((words + 255) / 256),1, 1);
-        }
-    }
-    else{
-        // Fp32
-        engine.dispatchComputeShader( static_cast<unsigned int>( (countU + 255) / 256 ), 1, 1 );
-    }
-
+    const int64_t invocations = fp16 ? (a.numel() + 1) / 2 : a.numel();
+    engine.dispatchComputeShader(static_cast<unsigned int>((invocations + 255) / 256), 1, 1);
     return output;
 }
 
