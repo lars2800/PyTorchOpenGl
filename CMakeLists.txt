@@ -71,6 +71,7 @@ add_library(_C SHARED
     csrc/operators/uniform.cpp
     csrc/operators/view.cpp
     csrc/operators/index_select.cpp
+    csrc/operators/batch_norm.cpp
 
     csrc/allocator.cpp
     csrc/engine.cpp
