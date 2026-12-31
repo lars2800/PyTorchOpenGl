@@ -65,6 +65,7 @@ add_library(_C SHARED
     csrc/helpers/file.cpp
 
     csrc/operators/add.cpp
+    csrc/operators/copy.cpp
     csrc/operators/empty.cpp
     csrc/operators/empty_strided.cpp
     csrc/operators/uniform.cpp
