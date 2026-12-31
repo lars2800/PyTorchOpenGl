@@ -1,9 +1,11 @@
 #pragma once
 
-#include "allocator.h"
-#include "engine.h"
+#include "include/allocator.h"
+#include "include/engine.h"
 
+#include <c10/core/CPUAllocator.h>
 #include <cstring>
+#include <memory>
 
 //
 // GpuResource
@@ -16,10 +18,6 @@ GpuResource* allocateGpuResource(size_t nbytes) {
 
     try {
         resource->shaderBufferId = engine.createShaderBuffer(nbytes);
-        resource->mappedPtr = engine.mapShaderBuffer(
-            resource->shaderBufferId
-        );
-
         return resource;
     }
     catch (...) {
@@ -32,13 +30,9 @@ GpuResource* allocateGpuResource(size_t nbytes) {
 void freeGpuResource(void* ptr) {
     if (!ptr) return;
 
-    OpenGlEngine& engine = OpenGlEngine::get();
     auto* resource = static_cast<GpuResource*>(ptr);
+    OpenGlEngine::get().deleteShaderBuffer(resource->shaderBufferId);
 
-    if (resource->mappedPtr)
-        engine.unmapShaderBuffer(resource->shaderBufferId);
-
-    engine.deleteShaderBuffer(resource->shaderBufferId);
     delete resource;
 }
 
@@ -53,13 +47,25 @@ GpuResource* getGpuResource(const at::Tensor& tensor) {
 //
 
 c10::DataPtr CustomAllocator::allocate(size_t nbytes) {
-    GpuResource* resource = allocateGpuResource(nbytes);
+    auto device = c10::Device(c10::DeviceType::PrivateUse1, 0);
+
+    if (nbytes == 0) {
+        return c10::DataPtr(nullptr, device);
+    }
+
+    auto resource = std::make_unique<GpuResource>();
+
+    resource->nbytes = nbytes;
+    resource->hostBacking = c10::GetCPUAllocator()->allocate(nbytes);
+    resource->shaderBufferId = OpenGlEngine::get().createShaderBuffer(nbytes);
+
+    auto* context = resource.release();
 
     return c10::DataPtr(
-        resource->mappedPtr,
-        resource,
+        context->hostBacking.get(),
+        context,
         &freeGpuResource,
-        c10::Device(c10::DeviceType::PrivateUse1, 0)
+        device
     );
 }
 
@@ -67,10 +73,13 @@ c10::DeleterFnPtr CustomAllocator::raw_deleter() const {
     return nullptr;
 }
 
-void CustomAllocator::copy_data( void* dest, const void* src, std::size_t count) const {
-    std::memcpy(dest, src, count);
+void CustomAllocator::copy_data(void* dest, const void* src, size_t count) const {
+    TORCH_CHECK(
+        false,
+        "OpenGL allocator copy_data is unsupported. "
+        "Use a tensor copy operation."
+    );
 }
-
 //
 // Registration
 //

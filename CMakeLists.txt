@@ -62,11 +62,22 @@ glad_add_library(
 # --------------------------------------------------
 
 add_library(_C SHARED
-    csrc/engine.cpp
-    csrc/init.cpp
-    csrc/allocator.cpp
+    csrc/helpers/file.cpp
+
     csrc/operators/add.cpp
     csrc/operators/empty.cpp
+    csrc/operators/empty_strided.cpp
+    csrc/operators/uniform.cpp
+    csrc/operators/view.cpp
+
+    csrc/allocator.cpp
+    csrc/engine.cpp
+    csrc/init.cpp
+    csrc/shader.cpp
+)
+
+target_compile_definitions(_C PRIVATE
+    SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/csrc/shaders"
 )
 
 target_include_directories(_C PRIVATE

@@ -8,7 +8,8 @@
 
 struct GpuResource {
     GLuint shaderBufferId = 0;
-    void* mappedPtr = nullptr;
+    size_t nbytes = 0;
+    c10::DataPtr hostBacking;
 };
 
 GpuResource* allocateGpuResource(size_t nbytes);
