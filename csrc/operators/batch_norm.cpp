@@ -21,9 +21,12 @@ custom_native_batch_norm(
     TORCH_CHECK(!training, "Training is unsupported");
     TORCH_CHECK(input.dim() >= 2, "Expected at least 2 dimensions");
     TORCH_CHECK(input.is_contiguous(), "Expected contiguous input");
-    TORCH_CHECK(input.scalar_type() == at::kFloat,"Only float32 is supported");
     TORCH_CHECK(running_mean.has_value() && running_var.has_value(),"Running statistics are required");
 
+    const bool fp16 = input.scalar_type() == at::kHalf;
+    TORCH_CHECK(input.scalar_type() == at::kFloat || fp16, "Only float32 and float16 are supported"); // Asuming evry tensor has the same dtype
+
+    // pre calculations
     int64_t channels = input.size(1);
     int64_t spatial = 1;
 
@@ -39,8 +42,10 @@ custom_native_batch_norm(
         return {output, saved_mean, saved_invstd};
     }
 
+    // 'actual' GPU compute
     auto& engine = OpenGlEngine::get();
-    auto& shader = ShaderManager::get().getShader("batch_norm");
+    auto& shaderManager = ShaderManager::get();
+    ComputeShader& shader = shaderManager.getShader(fp16 ? "batch_norm_fp16" : "batch_norm");
 
     engine.useComputeShader(shader.shader);
 
@@ -58,7 +63,8 @@ custom_native_batch_norm(
     engine.setComputeUniform(shader.shader, "hasWeight",weight.has_value());
     engine.setComputeUniform(shader.shader, "hasBias",bias.has_value());
 
-    engine.dispatchComputeShader(static_cast<unsigned int>((input.numel() + 255) / 256),1, 1);
+    const int64_t invocations = fp16 ? (input.numel() + 1) / 2 : input.numel();
+    engine.dispatchComputeShader(static_cast<unsigned int>((invocations + 255) / 256), 1, 1);
 
     return {output, saved_mean, saved_invstd};
 }
