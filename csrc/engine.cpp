@@ -26,7 +26,7 @@ void OpenGlEngine::init() {
 
     // Set window hints
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 
@@ -70,28 +70,56 @@ GLuint OpenGlEngine::createShaderBuffer(size_t nbytes) {
     return buffer;
 }
 
-void OpenGlEngine::uploadBuffer(GLuint buffer, size_t offset, size_t nbytes, const void* data){
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer);
+void OpenGlEngine::uploadBuffer(GLuint buffer, size_t offset, size_t nbytes, const void* source){
+    if (nbytes == 0) return;
 
-    glBufferSubData(
-        GL_SHADER_STORAGE_BUFFER,
-        offset,
-        nbytes,
-        data
+    // Use staging buffer
+    std::lock_guard lock(stagingMutex_);
+    ensureStagingCapacity(nbytes);
+
+    // Copy from source to staging buffer
+    std::memcpy(
+        stagingBuffer_.data(),
+        source,
+        nbytes
+    );
+
+    // Copy from staging buffer into GPU memory
+    glNamedBufferSubData(
+        buffer,
+        static_cast<GLintptr>(offset),
+        static_cast<GLsizeiptr>(nbytes),
+        stagingBuffer_.data()
     );
 }
 
 void OpenGlEngine::readBuffer(GLuint buffer, size_t offset, size_t nbytes, void* destination) {
-    glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+    if (nbytes == 0){ return; }
 
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer);
+    // Use staging buffer
+    std::lock_guard lock(stagingMutex_);
+    ensureStagingCapacity(nbytes);
 
-    glGetBufferSubData(
-        GL_SHADER_STORAGE_BUFFER,
-        offset,
-        nbytes,
-        destination
+    // Retrieve GPU memory ( synchronous )
+    glGetNamedBufferSubData(
+        buffer,
+        static_cast<GLintptr>(offset),
+        static_cast<GLsizeiptr>(nbytes),
+        stagingBuffer_.data()
     );
+
+    // Copy from staging buffer into destennation
+    std::memcpy(
+        destination,
+        stagingBuffer_.data(),
+        nbytes
+    );
+}
+
+void OpenGlEngine::ensureStagingCapacity(size_t nbytes) {
+    if (stagingBuffer_.size() < nbytes) {
+        stagingBuffer_.resize(nbytes);
+    }
 }
 
 void* OpenGlEngine::mapShaderBuffer(GLuint buffer) {

@@ -40,6 +40,7 @@ at::Tensor custom_add(const at::Tensor& a, const at::Tensor& b, const at::Scalar
 
     const int64_t invocations = fp16 ? (a.numel() + 1) / 2 : a.numel();
     engine.dispatchComputeShader(static_cast<unsigned int>((invocations + 255) / 256), 1, 1);
+    
     return output;
 }
 

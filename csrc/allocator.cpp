@@ -4,7 +4,6 @@
 #include "include/engine.h"
 
 #include <c10/core/CPUAllocator.h>
-#include <cstring>
 #include <memory>
 
 //
@@ -56,16 +55,13 @@ c10::DataPtr CustomAllocator::allocate(size_t nbytes) {
     auto resource = std::make_unique<GpuResource>();
 
     resource->nbytes = nbytes;
-    resource->hostBacking = c10::GetCPUAllocator()->allocate(nbytes);
-    
-    // Packed half operations access complete 32-bit words.
     const size_t gpuBytes = (nbytes + 3) & ~size_t(3);
     resource->shaderBufferId = OpenGlEngine::get().createShaderBuffer(gpuBytes);
 
     auto* context = resource.release();
 
     return c10::DataPtr(
-        context->hostBacking.get(),
+        nullptr,
         context,
         &freeGpuResource,
         device

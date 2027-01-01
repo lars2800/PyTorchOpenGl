@@ -1,6 +1,9 @@
 #pragma once
 
 #include <string>
+#include <vector>
+#include <mutex>
+#include <cstddef>
 
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -31,6 +34,10 @@ class OpenGlEngine {
 
     private:
         GLFWwindow* window = nullptr;
+
+        std::vector<std::byte> stagingBuffer_;
+        std::mutex stagingMutex_;
+        void ensureStagingCapacity(size_t nbytes);
 
         OpenGlEngine() = default;
         OpenGlEngine(const OpenGlEngine&) = delete;

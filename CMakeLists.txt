@@ -35,7 +35,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(glfw)
 
 # --------------------------------------------------
-# GLAD 2 - OpenGL 4.3 Core
+# GLAD 2 - OpenGL 4.5 Core
 # --------------------------------------------------
 
 FetchContent_Declare(
@@ -49,11 +49,11 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(glad)
 
 glad_add_library(
-    glad_gl_core_43
+    glad_gl_core_45
     STATIC
     REPRODUCIBLE
     LOADER
-    API gl:core=4.3
+    API gl:core=4.5
     EXTENSIONS NONE
 )
 
@@ -90,7 +90,7 @@ target_include_directories(_C PRIVATE
 
 target_link_libraries(_C PRIVATE
     ${TORCH_LIBRARIES}
-    glad_gl_core_43
+    glad_gl_core_45
     glfw
 )
 

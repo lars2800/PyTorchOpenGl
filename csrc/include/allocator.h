@@ -7,9 +7,8 @@
 #include <glad/gl.h>
 
 struct GpuResource {
-    GLuint shaderBufferId = 0;
-    size_t nbytes = 0;
-    c10::DataPtr hostBacking;
+    size_t nbytes;
+    GLuint shaderBufferId;
 };
 
 GpuResource* allocateGpuResource(size_t nbytes);
