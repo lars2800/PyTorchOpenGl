@@ -58,6 +58,15 @@ import torch_opengl # Automaticly runs code on import ( even if it says unused )
 # Any PyTorch code using supported operaters, you might have to move from and to the GPU/CPU
 ```
 
+## Tests
+
+```bash
+  .venv\Scripts\activate\
+```
+
+```bash
+  (.venv) python tests/test.py
+```
 
 ## Acknowledgements
 
