@@ -18,9 +18,37 @@ custom_native_batch_norm(
     double momentum,
     double eps
 ) {
-    TORCH_CHECK(!training, "Training is unsupported");
     TORCH_CHECK(input.dim() >= 2, "Expected at least 2 dimensions");
     TORCH_CHECK(input.is_contiguous(), "Expected contiguous input");
+
+    if (training) {
+        // Compatibilty, just run on CPU
+        auto to_cpu = [](const std::optional<at::Tensor>& tensor) -> std::optional<at::Tensor> {
+            if (!tensor) return std::nullopt;
+            return tensor->to(at::kCPU);
+        };
+        auto cpu_input = input.to(at::kCPU);
+        auto cpu_weight = to_cpu(weight);
+        auto cpu_bias = to_cpu(bias);
+        auto cpu_mean = to_cpu(running_mean);
+        auto cpu_var = to_cpu(running_var);
+        auto result = at::native_batch_norm(cpu_input, cpu_weight, cpu_bias, cpu_mean, cpu_var, true, momentum, eps);
+
+        if (running_mean && !running_mean->device().is_cpu()){ 
+            running_mean->copy_(*cpu_mean);
+        }
+
+        if (running_var && !running_var->device().is_cpu()){
+            running_var->copy_(*cpu_var);
+        }
+        
+        return {
+            std::get<0>(result).to(input.device()),
+            std::get<1>(result).to(input.device()),
+            std::get<2>(result).to(input.device())
+        };
+    }
+
     TORCH_CHECK(running_mean.has_value() && running_var.has_value(),"Running statistics are required");
 
     const bool fp16 = input.scalar_type() == at::kHalf;
@@ -70,6 +98,5 @@ custom_native_batch_norm(
 }
 
 TORCH_LIBRARY_IMPL(aten, PrivateUse1, m){
-    m.impl("native_batch_norm",
-           TORCH_FN(custom_native_batch_norm));
+    m.impl("native_batch_norm", TORCH_FN(custom_native_batch_norm));
 }
